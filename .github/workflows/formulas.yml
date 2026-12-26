@@ -1,0 +1,83 @@
+name: formulas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formulas-${{ github.ref }}
+
+jobs:
+  # On a schedule or by hand: write the formulas from the newest releases.
+  # Otherwise: take them as they are.
+  write:
+    runs-on: ubuntu-latest
+    outputs:
+      test: ${{ steps.formulas.outputs.test }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }} # its newest commit, also after waiting for another run
+      - id: formulas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "$UPDATE" = true ]; then
+            python3 update.py
+            [ -n "$(git status --porcelain Formula)" ] || { echo "Nothing new."; exit 0; }
+          fi
+          echo "test=true" >> "$GITHUB_OUTPUT"
+      - if: steps.formulas.outputs.test == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: formulas
+          path: Formula
+
+  test:
+    needs: write
+    if: needs.write.outputs.test == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Checks out this tap in the workspace and links it to where Homebrew looks
+      # for it, so what comes next replaces its formulas.
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+      - uses: actions/download-artifact@v8
+        with:
+          name: formulas
+          path: Formula
+      - run: brew style lore-hex/tap
+      - run: brew audit --strict --online --tap lore-hex/tap
+      - run: brew install lore-hex/tap/allrouter lore-hex/tap/burstyrouter
+      - run: brew test lore-hex/tap/allrouter lore-hex/tap/burstyrouter
+
+  commit:
+    needs: test
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: formulas
+          path: Formula
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula
+          git diff --cached --quiet || { git commit -m "Update to the newest releases" && git push; }
