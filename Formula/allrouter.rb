@@ -1,7 +1,6 @@
 class Allrouter < Formula
   desc "Run coding agents on local models, with overflow to the cloud"
   homepage "https://github.com/Lore-Hex/AllRouter"
-  version "0.1.0"
   license "Elastic-2.0"
 
   on_macos do
