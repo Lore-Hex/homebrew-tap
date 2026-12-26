@@ -1,7 +1,6 @@
 class Burstyrouter < Formula
   desc "Local-first model router for coding agents, on AllRouter's code"
   homepage "https://github.com/Lore-Hex/BurstyRouter"
-  version "0.1.0"
   license "Elastic-2.0"
 
   on_macos do

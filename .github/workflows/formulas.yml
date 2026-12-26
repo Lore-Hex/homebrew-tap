@@ -49,6 +49,7 @@ jobs:
       matrix:
         os: [macos-latest, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       # Checks out this tap in the workspace and links it to where Homebrew looks
       # for it, so what comes next replaces its formulas.
@@ -57,7 +58,8 @@ jobs:
         with:
           name: formulas
           path: Formula
-      - run: brew style lore-hex/tap
+      - if: matrix.os == 'ubuntu-latest' # the same everywhere, and an Intel Mac builds its tools from source
+        run: brew style lore-hex/tap
       - run: brew audit --strict --online --tap lore-hex/tap
       - run: brew install lore-hex/tap/allrouter lore-hex/tap/burstyrouter
       - run: brew test lore-hex/tap/allrouter lore-hex/tap/burstyrouter

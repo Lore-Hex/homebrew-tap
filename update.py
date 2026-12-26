@@ -21,7 +21,6 @@ FORMULA = """\
 class {repo_class} < Formula
   desc "{desc}"
   homepage "https://github.com/Lore-Hex/{repo}"
-  version "{version}"
   license "Elastic-2.0"
 
   on_macos do
